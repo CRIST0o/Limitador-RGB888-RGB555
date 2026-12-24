@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comparador RGB888 → RGB555</title>
+<style>
+  :root { color-scheme: light dark; font-family: system-ui, -apple-system, Segoe UI, sans-serif; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px 14px; background: Canvas; color: CanvasText; }
+  main { max-width: 760px; margin: auto; }
+  h1 { font-size: clamp(1.5rem, 5vw, 2rem); margin: 0 0 8px; }
+  .intro { color: GrayText; margin: 0 0 22px; line-height: 1.5; }
+  .panel { border: 1px solid color-mix(in srgb, CanvasText 18%, transparent); border-radius: 18px; padding: 18px; }
+  .channels { display: grid; gap: 17px; }
+  .channel-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 7px; }
+  label { font-weight: 650; }
+  input[type=number] { width: 92px; padding: 8px 10px; border: 1px solid GrayText; border-radius: 9px; background: Canvas; color: CanvasText; font: inherit; text-align: right; }
+  input[type=range] { width: 100%; accent-color: #4388d6; }
+  .swatches { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 22px; }
+  .swatch { min-width: 0; }
+  .color { height: 120px; border-radius: 12px; border: 1px solid #8885; }
+  .swatch h2 { font-size: 1rem; margin: 10px 0 3px; }
+  .rgb { font-size: 1.1rem; font-weight: 700; overflow-wrap: anywhere; }
+  .hex { color: GrayText; font-size: .92rem; }
+  .actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 20px; }
+  button { border: 1px solid GrayText; border-radius: 10px; padding: 10px 14px; background: transparent; color: CanvasText; font: inherit; cursor: pointer; }
+  button:hover { background: color-mix(in srgb, CanvasText 8%, transparent); }
+  .note { color: GrayText; font-size: .9rem; line-height: 1.5; margin: 18px 0 0; }
+  @media (max-width: 420px) { body { padding: 16px 10px; } .panel { padding: 14px; } .color { height: 88px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Comparador RGB888 → RGB555</h1>
+  <p class="intro">Mueve los tres canales o escribe sus valores. Compara el color original con su versión limitada a 5 bits por canal.</p>
+  <section class="panel">
+    <div class="channels">
+      <div>
+        <div class="channel-head"><label for="r">Rojo (R)</label><input id="r-num" type="number" min="0" max="255" value="50"></div>
+        <input id="r" type="range" min="0" max="255" value="50">
+      </div>
+      <div>
+        <div class="channel-head"><label for="g">Verde (G)</label><input id="g-num" type="number" min="0" max="255" value="35"></div>
+        <input id="g" type="range" min="0" max="255" value="35">
+      </div>
+      <div>
+        <div class="channel-head"><label for="b">Azul (B)</label><input id="b-num" type="number" min="0" max="255" value="118"></div>
+        <input id="b" type="range" min="0" max="255" value="118">
+      </div>
+    </div>
+    <div class="swatches">
+      <div class="swatch">
+        <div class="color" id="original-swatch"></div>
+        <h2>RGB888 original</h2>
+        <div class="rgb" id="original-rgb"></div>
+        <div class="hex" id="original-hex"></div>
+      </div>
+      <div class="swatch">
+        <div class="color" id="converted-swatch"></div>
+        <h2>RGB555 simulado</h2>
+        <div class="rgb" id="converted-rgb"></div>
+        <div class="hex" id="converted-hex"></div>
+      </div>
+    </div>
+    <div class="actions">
+      <button id="copy-hex">Copiar HEX convertido</button>
+      <button id="reset">Restablecer ejemplo</button>
+    </div>
+    <p class="note">Conversión usada: cada canal pasa de 0–255 a 0–31 con floor(valor / 8), y luego se reconstruye a 8 bits con floor(nivel × 255 / 31). Es una simulación de la cuantización RGB555; los tres canales se procesan por separado.</p>
+  </section>
+</main>
+<script>
+(() => {
+  const ids = ['r', 'g', 'b'];
+  const $ = id => document.getElementById(id);
+  const clamp = n => Math.max(0, Math.min(255, Number.isFinite(n) ? Math.round(n) : 0));
+  const toHex = n => n.toString(16).padStart(2, '0').toUpperCase();
+  function update(changedId, source) {
+    ids.forEach(id => {
+      const range = $(id), number = $(id + '-num');
+      if (id === changedId && source) {
+        const raw = source.value === '' ? 0 : Number(source.value);
+        const value = clamp(raw);
+        range.value = value; number.value = value;
+      } else {
+        number.value = range.value;
+      }
+    });
+    const rgb = ids.map(id => Number($(id).value));
+    const reduced = rgb.map(v => Math.floor(Math.floor(v / 8) * 255 / 31));
+    const originalHex = '#' + rgb.map(toHex).join('');
+    const convertedHex = '#' + reduced.map(toHex).join('');
+    $('original-swatch').style.background = originalHex;
+    $('converted-swatch').style.background = convertedHex;
+    $('original-rgb').textContent = rgb.join(', ');
+    $('converted-rgb').textContent = reduced.join(', ');
+    $('original-hex').textContent = originalHex;
+    $('converted-hex').textContent = convertedHex;
+    $('copy-hex').dataset.hex = convertedHex;
+  }
+  ids.forEach(id => {
+    $(id).addEventListener('input', () => update(id, $(id)));
+    $(id + '-num').addEventListener('input', () => update(id, $(id + '-num')));
+    $(id + '-num').addEventListener('change', () => update(id, $(id + '-num')));
+  });
+  $('copy-hex').addEventListener('click', async () => {
+    const value = $('copy-hex').dataset.hex;
+    try {
+      await navigator.clipboard.writeText(value);
+      $('copy-hex').textContent = '¡Copiado!';
+      setTimeout(() => $('copy-hex').textContent = 'Copiar HEX convertido', 1300);
+    } catch {
+      window.prompt('Copia el HEX:', value);
+    }
+  });
+  $('reset').addEventListener('click', () => {
+    [50, 35, 118].forEach((v, i) => { $(ids[i]).value = v; });
+    update();
+  });
+  update();
+})();
+</script>
+</body>
+</html>
